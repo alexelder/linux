@@ -575,6 +575,8 @@ config TC9564_PCI
 	depends on PCI_DYNAMIC_OF_NODES || COMPILE_TEST
 	depends on PCI_QUIRKS || COMPILE_TEST
 	depends on PCI
+	imply COMMON_CLK_TC9564
+	imply DWMAC_TC9564
 	imply TC9564_MSIGEN
 	help
 	  This enables support for two PCI functions implemented by the
