@@ -1,9 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0+
 
 #include <linux/phy.h>
+#include <linux/regulator/consumer.h>
 #include <linux/module.h>
 
 #include "qcom.h"
+
+/*
+ * We delay for this long after any regulators are enabled.  The time
+ * comes from the PHY datasheet, which indicates the delay should
+ * account for:
+ *   10 msec	External power
+ *   0.2 msec	LDO settling
+ *   2 msec	Crystal startup
+ *   10 msec	De-glitch
+ * Total is 22.2 milliseconds; we wait a little longer.
+ */
+#define QCA808X_PHY_POWER_ON_DELAY		23000	/* usec */
 
 /* ADC threshold */
 #define QCA808X_PHY_DEBUG_ADC_THRESHOLD		0x2c80
@@ -181,14 +194,52 @@ static void qca808x_fill_possible_interfaces(struct phy_device *phydev)
 		__set_bit(PHY_INTERFACE_MODE_2500BASEX, possible);
 }
 
+static int qca808x_power_on(struct phy_device *phydev)
+{
+	static const char * const regulator_names[] = {
+		"avdd18", "vdd", "vdd18", "vdd125"
+	};
+	struct device *dev = &phydev->mdio.dev;
+	u32 count = 0;
+	int ret = 0;
+
+	if (!IS_ENABLED(CONFIG_REGULATOR))
+		return 0;
+
+	/* phy_probe() deasserted reset; reassert while we enable power */
+	phy_device_reset(phydev, 1);
+
+	for (u32 i = 0; i < ARRAY_SIZE(regulator_names); i++) {
+		ret = devm_regulator_get_enable_optional(dev, regulator_names[i]);
+		if (!ret)
+			count++;
+		else if (ret == -ENODEV)
+			ret = 0;
+		else
+			goto out;
+	}
+	if (count)
+		fsleep(QCA808X_PHY_POWER_ON_DELAY);
+out:
+	/* Deassert reset again */
+	phy_device_reset(phydev, 0);
+
+	return ret;
+}
+
 static int qca808x_probe(struct phy_device *phydev)
 {
 	struct device *dev = &phydev->mdio.dev;
 	struct qca808x_priv *priv;
+	int ret;
 
 	priv = devm_kzalloc_obj(dev, *priv);
 	if (!priv)
 		return -ENOMEM;
+
+	ret = qca808x_power_on(phydev);
+	if (ret)
+		return ret;
 
 	priv->led_polarity_mode = QCA808X_PHY_LED_UNSET;
 
