@@ -14,14 +14,14 @@ maintainers:
 description: |
   The Toshiba TC9564 is an SoC accessed by a host system through the
   upstream PCIe port on the PCIe switch it implements.  The chip includes
-  an embedded PCIe endpoint with two PCI functions that provides access
+  an embedded PCIe endpoint with two PCI functions that provide access
   to various peripherals within the SoC via its BARs.  The peripherals
   include an interrupt controller associated with each PCI function.
 
   An TC9564 MSIGEN (MSI Generator) implements an interrupt controller
   with 25 hardware interrupt lines.  It aggregates internal interrupts
-  and generates a single PCIe MSI to the host.  Each PCIe function
-  implements an MSIGEN instance.
+  and generates PCIe MSIs to the host.  Each PCIe function implements
+  an MSIGEN instance.
 
   Each MSIGEN uses a gated clock and reset line.  These are provided
   by the clock and reset controllers internal to the TC9564.
@@ -61,13 +61,11 @@ additionalProperties: false
 
 examples:
   - |
-    #include <dt-bindings/clock/toshiba,tc9564.h>
-
     interrupt-controller@f000 {
         compatible = "toshiba,tc9564-msigen";
         reg = <0xf000 0x100>;
         interrupt-controller;
         #interrupt-cells = <1>;
-        clocks = <&tc9564_clock0 CLOCK_MSIGEN>;
-        resets = <&tc9564_clock0 RESET_MSIGEN>;
+        clocks = <&tc9564_clock0 2>;
+        resets = <&tc9564_clock0 2>;
     };

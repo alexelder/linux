@@ -11,22 +11,42 @@
 #include <linux/platform_device.h>
 #include <linux/reset.h>
 
+/*
+ * The MSIGEN interrupt controller collects events within the
+ * TC9564 chip and signals them as MSIs to the host.  Each of
+ * the two PCI functions within the TC9564 has an MSIGEN unit.
+ *
+ * The TC9564 is a fairly complex chip that attaches to a host
+ * via the upstream port of a PCIe switch it implements.  That
+ * switch has three downstream ports, and one of those has an
+ * embedded PCI endpoint.  The PCI endpoint implements two PCI
+ * functions, and a 10 Gbps-capable XGMAC interface is attached
+ * to each.
+ *
+ * PCIe BARs provide access to registers that manage these
+ * internal functions.  The SoC is modeled using a PCI endpoint
+ * bus in devicetree.  IP blocks (like MSIGEN) are then bound
+ * to platform drivers that do MMIO via the PCI BARs.  A PCI
+ * endpoint device is the parent of each endpoint bus, and
+ * the grandparent of the devices attached to that bus.
+ */
+
 /**
  * struct tc9564_msigen - Context for MSIGEN IRQ domain
  * @ioaddr:	Pointer to mapped MSIGEN memory
  * @irq:	IRQ number for MSIGEN
  */
 struct tc9564_msigen {
-	void __iomem *ioaddr;
-	unsigned int irq;
+	void __iomem	*ioaddr;
+	unsigned int	irq;
 };
 
-#define HWIRQ_COUNT			25
+#define HWIRQ_COUNT		25
 
-#define MSI_OUT_EN_OFFSET		0x0000
-#define MSI_MASK_CLR_OFFSET		0x000c
-#define MSI_MASK_VALUE			BIT(0)
-#define MSI_INT_STS_OFFSET		0x0010
+#define MSI_OUT_EN_OFFSET	0x0000
+#define MSI_MASK_CLR_OFFSET	0x000c
+#define MSI_MASK_VALUE		BIT(0)
+#define MSI_INT_STS_OFFSET	0x0010
 
 static void tc9564_msigen_irq_handler(struct irq_desc *desc)
 {
@@ -42,7 +62,7 @@ static void tc9564_msigen_irq_handler(struct irq_desc *desc)
 
 	status = irq_reg_readl(gc, MSI_INT_STS_OFFSET);
 	for_each_set_bit(hwirq, &status, HWIRQ_COUNT)
-		generic_handle_domain_irq(irq_domain, hwirq);
+		generic_handle_demux_domain_irq(irq_domain, hwirq);
 
 	/*
 	 * Clear the MSI flag. Most interrupts within TC9564 are level-high
@@ -78,19 +98,25 @@ static int tc9564_msigen_irq_domain_init(struct irq_domain *irq_domain)
 {
 	struct tc9564_msigen *msigen = irq_domain->host_data;
 
-	irq_set_chained_handler_and_data(msigen->irq, tc9564_msigen_irq_handler,
-					 irq_domain);
+	irq_set_chained_handler_and_data(msigen->irq, tc9564_msigen_irq_handler, irq_domain);
 	return 0;
 }
 
 static void tc9564_msigen_irq_domain_exit(struct irq_domain *irq_domain)
 {
 	struct tc9564_msigen *msigen = irq_domain->host_data;
+	unsigned int irq = msigen->irq;
 
-	irq_set_chained_handler_and_data(msigen->irq, NULL, NULL);
+	irq_set_chained_handler_and_data(irq, NULL, NULL);
+	synchronize_irq(irq);
 }
 
-/* Find the PCI device we're associated with (not necessarily the parent) */
+/*
+ * This device sits on a PCI endpoint bus.  We know the device is a
+ * descendent of a PCI function, but it is not one of its direct
+ * children.  Follow parent links up until we find the PCI device
+ * ancestor.
+ */
 static struct pci_dev *tc9564_msigen_find_pci_dev(struct device *dev)
 {
 	struct device *ancestor;
@@ -115,11 +141,27 @@ static void tc9564_msigen_free_irq_vectors(void *pci_dev)
 
 static int tc9564_msigen_probe(struct platform_device *pdev)
 {
-	struct irq_domain_chip_generic_info dgc_info;
+	struct irq_domain_chip_generic_info dgc_info = {
+		.name		= "tc9564-msigen",
+		.handler	= handle_level_irq,
+		.irqs_per_chip	= HWIRQ_COUNT,
+		.num_ct		= 1,
+		.init		= tc9564_msigen_irq_chip_init,
+		.exit		= tc9564_msigen_irq_chip_exit,
+	};
+	struct irq_domain_info info = {
+		.fwnode		= of_fwnode_handle(pdev->dev.of_node),
+		.domain_flags	= IRQ_DOMAIN_FLAG_DESTROY_GC,
+		.size		= HWIRQ_COUNT,
+		.hwirq_max	= HWIRQ_COUNT,
+		.ops		= &irq_generic_chip_ops,
+		.dgc_info	= &dgc_info,
+		.init		= tc9564_msigen_irq_domain_init,
+		.exit		= tc9564_msigen_irq_domain_exit,
+	};
 	struct device *dev = &pdev->dev;
 	struct irq_domain *irq_domain;
 	struct tc9564_msigen *msigen;
-	struct irq_domain_info info;
 	struct reset_control *reset;
 	struct pci_dev *pci_dev;
 	struct clk *clk;
@@ -127,8 +169,7 @@ static int tc9564_msigen_probe(struct platform_device *pdev)
 
 	pci_dev = tc9564_msigen_find_pci_dev(dev);
 	if (IS_ERR(pci_dev))
-		return dev_err_probe(dev, PTR_ERR(pci_dev),
-				     "failed to find PCI device\n");
+		return dev_err_probe(dev, PTR_ERR(pci_dev), "failed to find PCI device\n");
 
 	msigen = devm_kzalloc(dev, sizeof(*msigen), GFP_KERNEL);
 	if (!msigen)
@@ -136,46 +177,26 @@ static int tc9564_msigen_probe(struct platform_device *pdev)
 
 	msigen->ioaddr = devm_platform_ioremap_resource(pdev, 0);
 	if (IS_ERR(msigen->ioaddr))
-		return dev_err_probe(dev, PTR_ERR(msigen->ioaddr),
-				     "failed to map registers\n");
+		return dev_err_probe(dev, PTR_ERR(msigen->ioaddr), "failed to map registers\n");
 
 	clk = devm_clk_get_enabled(dev, NULL);
 	if (IS_ERR(clk))
-		return dev_err_probe(dev, PTR_ERR(clk),
-				     "failed to get/enable clock\n");
+		return dev_err_probe(dev, PTR_ERR(clk), "failed to get/enable clock\n");
 
 	reset = devm_reset_control_get_shared_deasserted(dev, NULL);
 	if (IS_ERR(reset))
-		return dev_err_probe(dev, PTR_ERR(reset),
-				     "failed to get/deassert reset\n");
+		return dev_err_probe(dev, PTR_ERR(reset), "failed to get/deassert reset\n");
 
 	ret = pci_alloc_irq_vectors(pci_dev, 1, 1, PCI_IRQ_MSI);
 	if (ret < 0)
 		return dev_err_probe(dev, ret, "failed to alloc irq vector\n");
 
-	ret = devm_add_action_or_reset(dev, tc9564_msigen_free_irq_vectors,
-				       pci_dev);
+	ret = devm_add_action_or_reset(dev, tc9564_msigen_free_irq_vectors, pci_dev);
 	if (ret)
 		return ret;
 
 	msigen->irq = pci_irq_vector(pci_dev, 0);
-
-	dgc_info.name = "tc9564-msigen";
-	dgc_info.handler = handle_level_irq;
-	dgc_info.irqs_per_chip = HWIRQ_COUNT;
-	dgc_info.num_ct = 1;
-	dgc_info.init = tc9564_msigen_irq_chip_init;
-	dgc_info.exit = tc9564_msigen_irq_chip_exit;
-
-	info.fwnode = of_fwnode_handle(dev->of_node);
-	info.domain_flags = IRQ_DOMAIN_FLAG_DESTROY_GC;
-	info.size = HWIRQ_COUNT;
-	info.hwirq_max = HWIRQ_COUNT;
-	info.ops = &irq_generic_chip_ops;
 	info.host_data = msigen;
-	info.dgc_info = &dgc_info;
-	info.init = tc9564_msigen_irq_domain_init;
-	info.exit = tc9564_msigen_irq_domain_exit;
 
 	irq_domain = devm_irq_domain_instantiate(dev, &info);
 	if (IS_ERR(irq_domain))
@@ -186,14 +207,14 @@ static int tc9564_msigen_probe(struct platform_device *pdev)
 }
 
 static const struct of_device_id tc9564_msigen_of_match[] = {
-	{ .compatible = "toshiba,tc9564-msigen" },
-	{ /* sentinel */ }
+	{ .compatible	= "toshiba,tc9564-msigen" },
+	{ }
 };
 MODULE_DEVICE_TABLE(of, tc9564_msigen_of_match);
 
 static struct platform_driver tc9564_msigen_driver = {
-	.probe = tc9564_msigen_probe,
-	.driver = {
+	.probe	= tc9564_msigen_probe,
+	.driver	= {
 		.name		= KBUILD_MODNAME,
 		.of_match_table	= tc9564_msigen_of_match,
 	},
