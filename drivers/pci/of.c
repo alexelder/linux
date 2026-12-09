@@ -758,12 +758,12 @@ static bool of_pci_update_endpoint_node_ranges(struct pci_dev *pdev)
 		return false;
 
 	value = of_pci_build_prop_ranges(pdev, &size);
-	if (!value) {
-		kfree(prop);
-		return false;
-	}
+	if (!value)
+		goto err_free_prop;
 
-	prop->name = "ranges";
+	prop->name = kstrdup("ranges", GFP_KERNEL);
+	if (!prop->name)
+		goto err_free_value;
 	prop->length = size * sizeof(u32);
 	prop->value = value;
 
@@ -775,6 +775,13 @@ static bool of_pci_update_endpoint_node_ranges(struct pci_dev *pdev)
 	of_update_property(np, prop);
 
 	return true;
+
+err_free_value:
+	kfree(value);
+err_free_prop:
+	kfree(prop);
+
+	return false;
 }
 
 /*
