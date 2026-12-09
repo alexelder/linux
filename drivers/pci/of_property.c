@@ -114,8 +114,8 @@ static int of_pci_prop_bus_range(struct pci_dev *pdev,
  * device's resources.
  *
  * Returns a dynamically allocated array of u32 devicetree cells, or
- * a null pointer if allocation fails. The cell array is built as a
- * of_pci_prop_ranges structure consisting of 8 32-bit cells in host
+ * a null pointer if allocation fails. The cell array is built as an
+ * of_pci_range_entry structure consisting of 8 32-bit cells in host
  * byte order. It is suitable for use as the value of a PCI device
  * node "ranges" property passed to of_changeset_add_prop_u32_array().
  * The total number of cells in the array is returned in *count.
