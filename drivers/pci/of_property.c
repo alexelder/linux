@@ -127,8 +127,6 @@ u32 *of_pci_build_prop_ranges(struct pci_dev *pdev, u32 *count)
 	bool bridge_device = pci_is_bridge(pdev);
 	struct of_pci_range_entry *entries;
 	struct of_pci_range_entry *ep;
-	u32 resource_count = 0;
-	struct resource *res;
 	u32 flags, num;
 	u32 first;
 	u32 i;
@@ -141,19 +139,13 @@ u32 *of_pci_build_prop_ranges(struct pci_dev *pdev, u32 *count)
 		num = PCI_STD_NUM_BARS;
 	}
 
-	/* First count how many resources will get a range property */
-	res = pci_resource_n(pdev, first);
-	for (i = 0; i < num; i++, res++)
-		if (resource_size(res) && !of_pci_get_addr_flags(res, &flags))
-			resource_count++;
-
-	entries = kzalloc_objs(*entries, resource_count);
+	entries = kzalloc_objs(*entries, num);
 	if (!entries)
 		return NULL;
 
 	ep = entries;
-	res = pci_resource_n(pdev, first);
-	for (i = 0; i < num; i++, res++) {
+	for (i = 0; i < num; i++) {
+		struct resource *res = pci_resource_n(pdev, first + i);
 		u64 size = resource_size(res);
 
 		if (!size || of_pci_get_addr_flags(res, &flags))
@@ -182,7 +174,7 @@ u32 *of_pci_build_prop_ranges(struct pci_dev *pdev, u32 *count)
 
 		ep++;
 	}
-	*count = resource_count * sizeof(*ep) / sizeof(u32);
+	*count = (ep - entries) * sizeof(*ep) / sizeof(u32);
 
 	return (u32 *)entries;
 }
