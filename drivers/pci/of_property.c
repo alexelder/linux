@@ -184,12 +184,17 @@ static int of_pci_prop_ranges(struct pci_dev *pdev, struct of_changeset *ocs,
 {
 	u32 *value;
 	u32 count;
+	int ret;
 
 	value = of_pci_build_prop_ranges(pdev, &count);
 	if (!value)
 		return -ENOMEM;
 
-	return of_changeset_add_prop_u32_array(ocs, np, "ranges", value, count);
+	ret = of_changeset_add_prop_u32_array(ocs, np, "ranges", value, count);
+
+	kfree(value);
+
+	return ret;
 }
 
 static int of_pci_prop_reg(struct pci_dev *pdev, struct of_changeset *ocs,
