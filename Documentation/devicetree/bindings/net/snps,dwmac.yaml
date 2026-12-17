@@ -608,6 +608,7 @@ allOf:
                 - snps,dwxgmac
                 - snps,dwxgmac-2.10
                 - st,spear600-gmac
+                - toshiba,tc9564-xgmac
 
     then:
       properties:

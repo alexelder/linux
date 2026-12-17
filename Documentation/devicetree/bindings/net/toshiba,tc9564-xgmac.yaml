@@ -80,11 +80,6 @@ properties:
     minItems: 17
     maxItems: 17
 
-  snps,tso:
-    $ref: /schemas/types.yaml#/definitions/flag
-    description:
-      Enable TCP segmentation offload.
-
   snps,pbl:
     $ref: /schemas/types.yaml#/definitions/uint32
     description:
