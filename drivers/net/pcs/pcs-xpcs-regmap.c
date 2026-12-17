@@ -135,7 +135,7 @@ struct dw_xpcs *devm_xpcs_regmap_register(struct device *dev,
 	if (!bus)
 		return ERR_PTR(-ENOMEM);
 
-	bus->name = "DW XPCS MCI/APB3";
+	bus->name = "DW XPCS REGMAP MCI/APB3";
 	bus->read = xpcs_regmap_read_c22;
 	bus->write = xpcs_regmap_write_c22;
 	bus->read_c45 = xpcs_regmap_read_c45;
@@ -144,7 +144,8 @@ struct dw_xpcs *devm_xpcs_regmap_register(struct device *dev,
 	bus->parent = dev;
 	bus->priv = regmap;
 
-	snprintf(bus->id, sizeof(bus->id), "dwxpcs-%x", atomic_inc_return(&id));
+	snprintf(bus->id, sizeof(bus->id), "dwxpcs-regmap-%x",
+		 atomic_inc_return(&id));
 
 	/* MDIO-bus here serves as just a back-end engine abstracting out
 	 * the MDIO and MCI/APB3 IO interfaces utilized for the DW XPCS CSRs
