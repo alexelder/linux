@@ -44,7 +44,6 @@ properties:
       - description: MAC control register
 
   clocks:
-    minItems: 5
     items:
       - description: MAC main clock (125 MHz)
       - description: PTP reference clock (250 MHz)
@@ -53,7 +52,6 @@ properties:
       - description: MAC all clock gate
 
   clock-names:
-    minItems: 5
     items:
       - const: stmmaceth
       - const: ptp_ref
