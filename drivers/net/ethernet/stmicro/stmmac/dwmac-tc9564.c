@@ -58,9 +58,9 @@
 #define PMA_CML_GL_PM_CFG0			0x01b8
 
 /*
- * Five sets three registers must be configured for PMA.  The HWT_REFCLK
- * registers are each separated by 0x14 bytes.  The Common0 configuration
- * registers are separated by 0x8 bytes.
+ * Five sets three registers must be configured for PMA.  The resistor
+ * control and termination registers are separated by 0x14 bytes.  The
+ * configuration registers are separated by 0x8 bytes.
  */
 #define PMA_REG_COUNT				5
 
@@ -74,7 +74,7 @@
 /* PMA_COMM_CFG_0_1 fields (WRITE_MASK is a field name) */
 #define COMM_CFG_WRITE_MASK_MASK		GENMASK(16, 9)
 #define WRITE_MASK_VALUE			0xf7	/* Power-on value */
-#define COMM_CFG_ENABLE				BIT(8)
+#define COMM_CFG_ENABLE				BIT(8)	/* Power-on value */
 #define COMM_CFG_WRITE_DATA_MASK		GENMASK(7, 0)
 #define WRITE_DATA_VALUE			0x04	/* Power-on value */
 
@@ -145,8 +145,8 @@ static const struct regmap_config xpcs_regmap_config = {
  * tc9564_pma_init() - Initialize PMA
  * @td:	bsp_priv pointer
  *
- * Initialize (or re-initialize) the PMA, configure the clocks and wait for the
- * eMAC to be ready.
+ * Initialize (or re-initialize) the PMA, configure clocks, and wait for
+ * the eMAC to be ready.
  */
 static void tc9564_pma_init(struct tc9564_data *td)
 {
@@ -158,9 +158,9 @@ static void tc9564_pma_init(struct tc9564_data *td)
 	u32 i;
 
 	/*
-	 * When we re-initialize the PMA then the reset will already have
-	 * been deasserted. We must make sure the PMA reset is asserted
-	 * before we change the clock settings.
+	 * If we are re-initializing the PMA, its reset will already have
+	 * been deasserted.  The PMA reset must be asserted while the clock
+	 * settings are changed.
 	 */
 	WARN_ON(reset_control_assert(rstc));
 
@@ -175,15 +175,15 @@ static void tc9564_pma_init(struct tc9564_data *td)
 	val |= u32_encode_bits(WRITE_DATA_VALUE, COMM_CFG_WRITE_DATA_MASK);
 
 	for (i = 0; i < PMA_REG_COUNT; i++) {
-		u32 offset =  i * PMA_HWT_REFCK_STRIDE;
+		u32 offset = i * PMA_HWT_REFCK_STRIDE;
 
 		/* Disable C0_REFCK and 100 ohm termination */
-		writel(0, pmatop + PMA_HWT_REFCK_R_EN + offset);
-		writel(0, pmatop + PMA_HWT_REFCK_TERM_EN + offset);
+		writel(0, pmatop + offset + PMA_HWT_REFCK_R_EN);
+		writel(0, pmatop + offset + PMA_HWT_REFCK_TERM_EN);
 
 		/* Switch clock from C0_REFCK to CLK_REF_I */
 		offset =  i * PMA_COMM_CFG_0_1_STRIDE;
-		writel(val, pmatop + PMA_COMM_CFG_0_1 + offset);
+		writel(val, pmatop + offset + PMA_COMM_CFG_0_1);
 	}
 
 	WARN_ON(reset_control_deassert(rstc));
@@ -230,8 +230,6 @@ static void tc9564_mac_configure(struct tc9564_data *td,
 
 static void tc9564_mac_enable(struct tc9564_data *td)
 {
-	WARN_ON(clk_bulk_prepare_enable(td->clock_count, td->clocks));
-
 	WARN_ON(reset_control_deassert(td->resets[RESET_ID_MAC].rstc));
 
 	tc9564_mac_configure(td, td->plat->phy_interface, SPEED_UNKNOWN);
@@ -243,8 +241,6 @@ static void tc9564_mac_enable(struct tc9564_data *td)
 static void tc9564_mac_disable(struct tc9564_data *td)
 {
 	WARN_ON(reset_control_bulk_assert(ARRAY_SIZE(td->resets), td->resets));
-
-	clk_bulk_disable_unprepare(td->clock_count, td->clocks);
 }
 
 /*
@@ -377,6 +373,7 @@ static int tc9564_dwmac_suspend(struct device *dev, void *bsp_priv)
 	struct tc9564_data *td = bsp_priv;
 
 	tc9564_mac_disable(td);
+	clk_bulk_disable_unprepare(td->clock_count, td->clocks);
 
 	return 0;
 }
@@ -384,6 +381,11 @@ static int tc9564_dwmac_suspend(struct device *dev, void *bsp_priv)
 static int tc9564_dwmac_resume(struct device *dev, void *bsp_priv)
 {
 	struct tc9564_data *td = bsp_priv;
+	int ret;
+
+	ret = clk_bulk_prepare_enable(td->clock_count, td->clocks);
+	if (ret)
+		dev_warn(dev, "error %d enabling clocks\n", ret);
 
 	tc9564_mac_enable(td);
 
@@ -478,7 +480,7 @@ static int tc9564_clock_init(struct tc9564_data *td)
 	struct device *dev = td->dev;
 	int ret;
 
-	ret = devm_clk_bulk_get_all(dev, &td->clocks);
+	ret = devm_clk_bulk_get_all_enabled(dev, &td->clocks);
 	if (ret < 0)
 		return ret;
 	td->clock_count = ret;
@@ -521,29 +523,14 @@ static int tc9564_dwmac_probe(struct platform_device *pdev)
 
 	tc9564_mac_enable(td);
 
-	ret = stmmac_dvr_probe(dev, td->plat, &td->res);
+	ret = devm_stmmac_pltfr_probe(pdev, td->plat, &td->res);
 	if (ret) {
-		ret = dev_err_probe(dev, ret, "failed stmmac probe\n");
-		goto err_disable_mac;
+		tc9564_mac_disable(td);
+
+		return dev_err_probe(dev, ret, "failed stmmac probe\n");
 	}
 
 	return 0;
-
-err_disable_mac:
-	tc9564_mac_disable(td);
-
-	return ret;
-}
-
-static void tc9564_dwmac_remove(struct platform_device *pdev)
-{
-	struct device *dev = &pdev->dev;
-	struct net_device *ndev = dev_get_drvdata(dev);
-	struct stmmac_priv *priv = netdev_priv(ndev);
-	struct tc9564_data *td = priv->plat->bsp_priv;
-
-	stmmac_dvr_remove(dev);
-	tc9564_mac_disable(td);
 }
 
 static const struct of_device_id tc9564_dwmac_ids[] = {
@@ -554,7 +541,6 @@ MODULE_DEVICE_TABLE(of, tc9564_dwmac_ids);
 
 static struct platform_driver tc9564_dwmac_driver = {
 	.probe			= tc9564_dwmac_probe,
-	.remove			= tc9564_dwmac_remove,
 	.driver = {
 		.name		= DRIVER_NAME,
 		.of_match_table	= tc9564_dwmac_ids,
