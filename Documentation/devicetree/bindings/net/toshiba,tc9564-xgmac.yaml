@@ -100,7 +100,12 @@ properties:
     maxItems: 1
 
   phy-mode:
-    const: sgmii
+    enum:
+      - 10gbase-r
+      - usxgmii
+      - 2500base-x
+      - sgmii
+      - rgmii
 
 required:
   - clocks
