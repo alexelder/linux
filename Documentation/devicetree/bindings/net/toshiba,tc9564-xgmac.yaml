@@ -24,7 +24,6 @@ description:
   respective PCI function.
 
 allOf:
-  - $ref: ethernet-controller.yaml#
   - $ref: snps,dwmac.yaml#
 
 select:
