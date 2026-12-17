@@ -80,33 +80,6 @@ properties:
     minItems: 17
     maxItems: 17
 
-  snps,pbl:
-    $ref: /schemas/types.yaml#/definitions/uint32
-    description:
-      Set the programmable burst length.
-
-  snps,force_sf_dma_mode:
-    $ref: /schemas/types.yaml#/definitions/flag
-    description:
-      Force store-and-forward mode for both TX and RX DMA.
-
-  snps,perfect-filter-entries:
-    $ref: /schemas/types.yaml#/definitions/uint32
-    description:
-      Set the number of perfect filter entries supported.
-
-  snps,mtl-rx-config:
-    $ref: /schemas/types.yaml#/definitions/phandle
-    description:
-      Phandle to a rx-queues-config node that describes the RX queues
-      managed by the stmmac memory transfer layer.
-
-  snps,mtl-tx-config:
-    $ref: /schemas/types.yaml#/definitions/phandle
-    description:
-      Phandle to a tx-queues-config node that describes the TX queues
-      managed by the stmmac memory transfer layer.
-
   rx-fifo-depth:
     $ref: /schemas/net/ethernet-controller.yaml#/properties/rx-fifo-depth
     maximum: 47104
@@ -123,30 +96,11 @@ properties:
       the size (46KB) differs from the power-of-2 indicated by the
       HW_FEATURE0 register, so the size is not accurately detected.
 
-  snps,axi-config:
-    $ref: /schemas/types.yaml#/definitions/phandle
-    description:
-      Phandle to a node describing AXI burst configuration.
-
   iommus:
     maxItems: 1
 
   phy-mode:
     const: sgmii
-
-  phy-handle: true
-
-  tx-queues-config:
-    $ref: /schemas/net/snps,dwmac.yaml#/properties/tx-queues-config
-
-  rx-queues-config:
-    $ref: /schemas/net/snps,dwmac.yaml#/properties/rx-queues-config
-
-  stmmac-axi-config:
-    $ref: /schemas/net/snps,dwmac-common.yaml#/properties/stmmac-axi-config
-
-  mdio:
-    $ref: /schemas/net/snps,dwmac.yaml#/properties/mdio
 
 required:
   - clocks
