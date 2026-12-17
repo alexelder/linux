@@ -178,9 +178,9 @@ examples:
 
         clocks = <&tc9564_ref_125mhz_clk>,
                  <&tc9564_ref_250mhz_clk>,
-                 <&tc9564_clock0 CLOCK_MAC1_TX>,
-                 <&tc9564_clock0 CLOCK_MAC1_RX>,
-                 <&tc9564_clock0 CLOCK_MAC1_ALL>;
+                 <&tc9564_clock0 TC9564_CLK_MAC1_TX>,
+                 <&tc9564_clock0 TC9564_CLK_MAC1_RX>,
+                 <&tc9564_clock0 TC9564_CLK_MAC1_ALL>;
         clock-names = "stmmaceth",
                       "ptp_ref",
                       "mac-tx-clock",
@@ -188,9 +188,9 @@ examples:
                       "mac-all-clock",
                       "mac-rmii-clock";
 
-        resets = <&tc9564_reset0 RESET_MAC1_MAC>,
-                 <&tc9564_reset0 RESET_MAC1_PMA>,
-                 <&tc9564_reset0 RESET_MAC1_XPCS>;
+        resets = <&tc9564_reset0 TC9564_RST_MAC1_MAC>,
+                 <&tc9564_reset0 TC9564_RST_MAC1_PMA>,
+                 <&tc9564_reset0 TC9564_RST_MAC1_XPCS>;
         reset-names = "mac-reset",
                       "pma-reset",
                       "xpcs-reset";
