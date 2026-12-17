@@ -395,14 +395,7 @@ static int tc9564_probe_config_dt(struct tc9564_data *td)
 	struct platform_device *pdev = to_platform_device(td->dev);
 	struct device_node *np = td->dev->of_node;
 	struct plat_stmmacenet_data *plat;
-	phy_interface_t phy_interface;
 	struct device *dev = td->dev;
-	int ret;
-
-	ret = device_get_phy_mode(dev);
-	if (ret < 0)
-		return -ENODEV;
-	phy_interface = ret;
 
 	/* The platform structure is allocated with devm_kzalloc() */
 	plat = devm_stmmac_probe_config_dt(pdev, td->res.mac);
@@ -435,8 +428,6 @@ static int tc9564_probe_config_dt(struct tc9564_data *td)
 			     &plat->multicast_filter_bins);
 	of_property_read_u32(np, "snps,perfect-filter-entries",
 			     &plat->unicast_filter_entries);
-
-	plat->phy_interface = phy_interface;
 
 	/*
 	 * Set a few additional flags and settings that are always needed for
