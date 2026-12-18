@@ -97,7 +97,7 @@ static const char * const tc9564_reset_names[] = {
  * @resets:		Reset controller bulk array
  * @clocks:		Clock controller bulk array
  * @clock_count:	Number of valid elements in the clock array
- * @ioaddr:		Mapped control register to indiate MAC init done
+ * @mac_ctrl:		Mapped MAC control register
  * @res:		Structure passed to stmmac_dvr_probe()
  * @desc:		DMA descriptor data used by mac_device_info
  * @dma:		DMA operations data used by mac_device_info
@@ -109,7 +109,7 @@ struct tc9564_data {
 	struct clk_bulk_data *clocks;
 	u32 clock_count;
 
-	void __iomem *ioaddr;
+	void __iomem *mac_ctrl;
 
 	/* This field is data passed to stmmac_dvr_probe() */
 	struct stmmac_resources res;
@@ -151,7 +151,7 @@ static const struct regmap_config xpcs_regmap_config = {
 static void tc9564_pma_init(struct tc9564_data *td)
 {
 	struct reset_control *rstc = td->resets[RESET_ID_PMA].rstc;
-	void __iomem *ioaddr = td->ioaddr;
+	void __iomem *reg = td->mac_ctrl;
 	void __iomem *pmatop;
 	u32 val;
 	int ret;
@@ -188,7 +188,7 @@ static void tc9564_pma_init(struct tc9564_data *td)
 
 	WARN_ON(reset_control_deassert(rstc));
 
-	ret = readl_poll_timeout(ioaddr, val, val & EMAC_INIT_DONE, 50, 1000000);
+	ret = readl_poll_timeout(reg, val, val & EMAC_INIT_DONE, 50, 1000000);
 	WARN(ret, "timeout waiting for MAC init done\n");
 }
 
@@ -212,7 +212,7 @@ static int tc9564_mac_speed_select(struct tc9564_data *td,
 static void tc9564_mac_configure(struct tc9564_data *td,
 				 phy_interface_t interface, int speed)
 {
-	void __iomem *ioaddr = td->ioaddr;
+	void __iomem *reg = td->mac_ctrl;
 	u32 sp_sel;
 	u32 val;
 	int ret;
@@ -222,12 +222,12 @@ static void tc9564_mac_configure(struct tc9564_data *td,
 		return;
 	sp_sel = ret;
 
-	val = readl(ioaddr);
+	val = readl(reg);
 	val |= EMAC_LPIHWCLKEN;
 	val &= ~EMAC_INV_SGM_SIG_DET;
 	val = u32_replace_bits(val, PCS_CLK_PHY, EMAC_PHY_INF_SEL_MASK);
 	val = u32_replace_bits(val, sp_sel, EMAC_SP_SEL_MASK);
-	writel(val, ioaddr);
+	writel(val, reg);
 }
 
 static void tc9564_mac_enable(struct tc9564_data *td)
@@ -501,10 +501,10 @@ static int tc9564_dwmac_probe(struct platform_device *pdev)
 		return -ENOMEM;
 	td->dev = dev;
 
-	td->ioaddr = devm_platform_ioremap_resource(pdev, 1);
-	if (IS_ERR(td->ioaddr))
-		return dev_err_probe(dev, PTR_ERR(td->ioaddr),
-				     "failed to map control register\n");
+	td->mac_ctrl = devm_platform_ioremap_resource(pdev, 1);
+	if (IS_ERR(td->mac_ctrl))
+		return dev_err_probe(dev, PTR_ERR(td->mac_ctrl),
+				     "failed to map MAC control register\n");
 
 	ret = tc9564_reset_init(td);
 	if (ret)
