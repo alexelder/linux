@@ -144,7 +144,6 @@ static void tc9564_pma_init(struct tc9564_data *td)
 	void __iomem *pmatop;
 	u32 val;
 	int ret;
-	u32 i;
 
 	/*
 	 * If we are re-initializing the PMA, its reset will already have
@@ -167,7 +166,7 @@ static void tc9564_pma_init(struct tc9564_data *td)
 	val |= COMM_CFG_ENABLE;
 	val |= u32_encode_bits(WRITE_DATA_VALUE, COMM_CFG_WRITE_DATA_MASK);
 
-	for (i = 0; i < PMA_REG_COUNT; i++) {
+	for (u32 i = 0; i < PMA_REG_COUNT; i++) {
 		u32 offset = i * PMA_HWT_REFCK_STRIDE;
 
 		/* Disable C0_REFCK and 100 ohm termination */
@@ -472,7 +471,7 @@ static int tc9564_probe_config_dt(struct tc9564_data *td)
 	plat->default_an_inband = true;
 	plat->host_dma_width = 36;
 	plat->flags |= STMMAC_FLAG_MULTI_MSI_EN;
-	for (int i = 4; i < plat->tx_queues_to_use; i++) {
+	for (u32 i = 4; i < plat->tx_queues_to_use; i++) {
 		plat->tx_queues_cfg[i].coe_unsupported = true;
 		plat->tx_queues_cfg[i].tbs_en = 1;
 	}
@@ -494,9 +493,8 @@ static int tc9564_probe_config_dt(struct tc9564_data *td)
 static int tc9564_reset_init(struct tc9564_data *td)
 {
 	int ret;
-	u32 i;
 
-	for (i = 0; i < RESET_COUNT; i++)
+	for (u32 i = 0; i < RESET_COUNT; i++)
 		td->resets[i].id = tc9564_reset_names[i];
 
 	ret = devm_reset_control_bulk_get_exclusive(td->dev, RESET_COUNT,
