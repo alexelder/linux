@@ -1238,6 +1238,7 @@
 								compatible = "ethernet-phy-id004d.d101";
 								reg = <0x1c>;
 
+								reset-gpios = <&tc9563 1 GPIO_ACTIVE_LOW>;
 								reset-assert-us = <23000>;
 								reset-deassert-us = <70000>;
 
