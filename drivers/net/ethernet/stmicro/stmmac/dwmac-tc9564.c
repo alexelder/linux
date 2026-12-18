@@ -544,14 +544,14 @@ static int tc9564_dwmac_probe(struct platform_device *pdev)
 	if (ret)
 		return dev_err_probe(dev, ret, "failed to initialize clocks\n");
 
-	ret = tc9564_probe_config_dt(td);
-	if (ret)
-		return ret;
-
 	ret = stmmac_get_platform_resources(pdev, &td->res);
 	if (ret)
 		return dev_err_probe(dev, ret,
 				     "failed to initialize stmmac resources\n");
+
+	ret = tc9564_probe_config_dt(td);
+	if (ret)
+		return ret;
 
 	tc9564_mac_enable(td);
 
