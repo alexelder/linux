@@ -120,19 +120,6 @@ struct tc9564_data {
 	struct stmmac_dma_ops dma;
 };
 
-struct tc9564_mac_speed {
-	phy_interface_t phy_interface;
-	int speed;
-	u32 sp_sel;
-};
-
-static struct tc9564_mac_speed mac_speed[] = {
-	{ PHY_INTERFACE_MODE_2500BASEX,	SPEED_2500,  SP_SEL_2500BASEX },
-	{ PHY_INTERFACE_MODE_SGMII,	SPEED_1000,  SP_SEL_SGMII_1000M },
-	{ PHY_INTERFACE_MODE_SGMII,	SPEED_100,   SP_SEL_SGMII_100M },
-	{ PHY_INTERFACE_MODE_SGMII,	SPEED_10,    SP_SEL_SGMII_10M },
-};
-
 /* TC9564 uses indirect addressing so this need only describe a 1KiB range */
 static const struct regmap_config xpcs_regmap_config = {
 	.reg_bits	= 32,
@@ -196,15 +183,33 @@ static void tc9564_pma_init(struct tc9564_data *td)
 static int tc9564_mac_speed_select(struct tc9564_data *td,
 				   phy_interface_t interface, int speed)
 {
-	int i;
-
-	for (i = 0; i < ARRAY_SIZE(mac_speed); i++) {
-		if (mac_speed[i].phy_interface != interface)
-			continue;
-
-		if (speed == mac_speed[i].speed || speed == SPEED_UNKNOWN)
-			return mac_speed[i].sp_sel;
+	switch (speed) {
+	case SPEED_2500:
+		if (interface == PHY_INTERFACE_MODE_2500BASEX)
+			return SP_SEL_2500BASEX;
+		break;
+	case SPEED_1000:
+		if (interface == PHY_INTERFACE_MODE_SGMII)
+			return SP_SEL_SGMII_1000M;
+		break;
+	case SPEED_100:
+		if (interface == PHY_INTERFACE_MODE_SGMII)
+			return SP_SEL_SGMII_100M;
+		break;
+	case SPEED_10:
+		if (interface == PHY_INTERFACE_MODE_SGMII)
+			return SP_SEL_SGMII_10M;
+		break;
+	case SPEED_UNKNOWN:
+		if (interface == PHY_INTERFACE_MODE_2500BASEX)
+			return SP_SEL_2500BASEX;
+		if (interface == PHY_INTERFACE_MODE_SGMII)
+			return SP_SEL_SGMII_1000M;
+		break;
+	default:
+		break;
 	}
+
 	dev_err(td->dev, "%s/%d unsupported\n", phy_modes(interface), speed);
 
 	return -EOPNOTSUPP;
