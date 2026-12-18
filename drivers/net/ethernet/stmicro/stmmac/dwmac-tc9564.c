@@ -456,7 +456,7 @@ static int tc9564_probe_config_dt(struct tc9564_data *td)
 	 * won't parse a couple of extra properties. Let's handle that here!
 	 */
 	plat->core_type = DWMAC_CORE_XGMAC;
-	plat->pmt = true;
+	plat->flags |= STMMAC_FLAG_USE_PHY_WOL;
 	if (of_property_read_bool(np, "snps,tso"))
 		plat->flags |= STMMAC_FLAG_TSO_EN;
 	of_property_read_u32(np, "snps,multicast-filter-bins",
