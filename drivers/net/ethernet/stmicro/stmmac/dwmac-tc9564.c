@@ -140,6 +140,7 @@ static void tc9564_pma_init(struct tc9564_data *td)
 {
 	struct reset_control *rstc = td->resets[RESET_ID_PMA].rstc;
 	void __iomem *reg = td->mac_ctrl;
+	struct device *dev = td->dev;
 	void __iomem *pmatop;
 	u32 val;
 	int ret;
@@ -147,10 +148,14 @@ static void tc9564_pma_init(struct tc9564_data *td)
 
 	/*
 	 * If we are re-initializing the PMA, its reset will already have
-	 * been deasserted.  The PMA reset must be asserted while the clock
-	 * settings are changed.
+	 * been deasserted.  The PMA reset must be held asserted while
+	 * these clock settings are changed.
 	 */
-	WARN_ON(reset_control_assert(rstc));
+	ret = reset_control_assert(rstc);
+	if (ret) {
+		dev_warn(dev, "init: error %d asserting PMA reset\n", ret);
+		return;
+	}
 
 	pmatop = td->res.addr + DWMAC_PMATOP_OFFSET;
 
@@ -174,10 +179,15 @@ static void tc9564_pma_init(struct tc9564_data *td)
 		writel(val, pmatop + offset + PMA_COMM_CFG_0_1);
 	}
 
-	WARN_ON(reset_control_deassert(rstc));
+	ret = reset_control_deassert(rstc);
+	if (ret) {
+		dev_warn(dev, "init: error %d deasserting PMA reset\n", ret);
+		return;
+	}
 
 	ret = readl_poll_timeout(reg, val, val & EMAC_INIT_DONE, 50, 1000000);
-	WARN(ret, "timeout waiting for MAC init done\n");
+	if (ret)
+		dev_warn(dev, "timeout waiting for MAC init done\n");
 }
 
 static int tc9564_mac_speed_select(struct tc9564_data *td,
@@ -238,17 +248,28 @@ static void tc9564_mac_configure(struct tc9564_data *td,
 
 static void tc9564_mac_enable(struct tc9564_data *td)
 {
-	WARN_ON(reset_control_deassert(td->resets[RESET_ID_MAC].rstc));
+	struct device *dev = td->dev;
+	int ret;
+
+	ret = reset_control_deassert(td->resets[RESET_ID_MAC].rstc);
+	if (ret)
+		dev_warn(dev, "enable: error %d deasserting MAC reset\n", ret);
 
 	tc9564_mac_configure(td, td->plat->phy_interface, SPEED_UNKNOWN);
 	tc9564_pma_init(td);
 
-	WARN_ON(reset_control_deassert(td->resets[RESET_ID_XPCS].rstc));
+	ret = reset_control_deassert(td->resets[RESET_ID_XPCS].rstc);
+	if (ret)
+		dev_warn(dev, "enable: error %d deasserting XPCS reset\n", ret);
 }
 
 static void tc9564_mac_disable(struct tc9564_data *td)
 {
-	WARN_ON(reset_control_bulk_assert(RESET_COUNT, td->resets));
+	int ret;
+
+	ret = reset_control_bulk_assert(RESET_COUNT, td->resets);
+	if (ret)
+		dev_warn(td->dev, "disable: error %d asserting resets\n", ret);
 }
 
 /*
@@ -393,7 +414,7 @@ static int tc9564_dwmac_resume(struct device *dev, void *bsp_priv)
 
 	ret = clk_bulk_prepare_enable(td->clock_count, td->clocks);
 	if (ret)
-		dev_warn(dev, "error %d enabling clocks\n", ret);
+		dev_warn(td->dev, "error %d enabling clocks\n", ret);
 
 	tc9564_mac_enable(td);
 
