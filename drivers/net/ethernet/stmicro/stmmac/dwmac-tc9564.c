@@ -89,6 +89,7 @@ static const char * const tc9564_reset_names[] = {
 	[RESET_ID_XPCS] = "xpcs",
 	[RESET_ID_PMA] = "pma",
 };
+#define RESET_COUNT	ARRAY_SIZE(tc9564_reset_names)
 
 /**
  * struct tc9564_data - Toshiba-specific platform data
@@ -105,7 +106,7 @@ static const char * const tc9564_reset_names[] = {
 struct tc9564_data {
 	struct device *dev;
 	struct plat_stmmacenet_data *plat;
-	struct reset_control_bulk_data resets[ARRAY_SIZE(tc9564_reset_names)];
+	struct reset_control_bulk_data resets[RESET_COUNT];
 	struct clk_bulk_data *clocks;
 	u32 clock_count;
 
@@ -242,7 +243,7 @@ static void tc9564_mac_enable(struct tc9564_data *td)
 
 static void tc9564_mac_disable(struct tc9564_data *td)
 {
-	WARN_ON(reset_control_bulk_assert(ARRAY_SIZE(td->resets), td->resets));
+	WARN_ON(reset_control_bulk_assert(RESET_COUNT, td->resets));
 }
 
 /*
@@ -462,19 +463,18 @@ static int tc9564_probe_config_dt(struct tc9564_data *td)
 /* Look up resets, and ensure they're initially all asserted */
 static int tc9564_reset_init(struct tc9564_data *td)
 {
-	u32 reset_count = ARRAY_SIZE(td->resets);
 	int ret;
 	u32 i;
 
-	for (i = 0; i < reset_count; i++)
+	for (i = 0; i < RESET_COUNT; i++)
 		td->resets[i].id = tc9564_reset_names[i];
 
-	ret = devm_reset_control_bulk_get_exclusive(td->dev, reset_count,
+	ret = devm_reset_control_bulk_get_exclusive(td->dev, RESET_COUNT,
 						    td->resets);
 	if (ret)
 		return ret;
 
-	return reset_control_bulk_assert(reset_count, td->resets);
+	return reset_control_bulk_assert(RESET_COUNT, td->resets);
 }
 
 static int tc9564_clock_init(struct tc9564_data *td)
