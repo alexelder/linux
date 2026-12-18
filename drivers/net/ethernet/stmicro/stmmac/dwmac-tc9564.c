@@ -434,15 +434,20 @@ static int tc9564_probe_config_dt(struct tc9564_data *td)
 		return PTR_ERR(plat);
 
 	/*
-	 * Core driver cannot deduce or validate fifo size because the bits
-	 * that provide FIFO size only worth in powers of two.
+	 * The core driver cannot deduce or validate FIFO sizes because the
+	 * bits that provide them only work in powers of two.  Each TC9564
+	 * port supports at most 46 KB each for TX and RX.
 	 */
-	if (plat->rx_fifo_size == 0 || plat->tx_fifo_size == 0)
-		return dev_err_probe(dev, -EINVAL, "fifo size is not set\n");
-	if (plat->rx_fifo_size > TC9564_RX_FIFO_SIZE ||
-	    plat->tx_fifo_size > TC9564_TX_FIFO_SIZE)
-		return dev_err_probe(dev, -EINVAL, "fifo size too big (%u/%u)\n",
-				     plat->rx_fifo_size, plat->tx_fifo_size);
+	if (!plat->rx_fifo_size)
+		return dev_err_probe(dev, -EINVAL, "rx-fifo-depth not set\n");
+	if (plat->rx_fifo_size > TC9564_RX_FIFO_SIZE)
+		return dev_err_probe(dev, -EINVAL, "invalid rx-fifo-depth %u\n",
+				     plat->rx_fifo_size);
+	if (!plat->tx_fifo_size)
+		return dev_err_probe(dev, -EINVAL, "tx-fifo-depth not set\n");
+	if (plat->tx_fifo_size > TC9564_TX_FIFO_SIZE)
+		return dev_err_probe(dev, -EINVAL, "invalid tx-fifo-depth %u\n",
+				     plat->tx_fifo_size);
 
 	/*
 	 * toshiba,tc9564-xgmac is *not* compatible with snps,dwxgmac because
@@ -480,7 +485,6 @@ static int tc9564_probe_config_dt(struct tc9564_data *td)
 	plat->select_pcs = tc9564_select_pcs;
 
 	plat->bsp_priv = td;
-
 	td->plat = plat;
 
 	return 0;
