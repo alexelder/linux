@@ -213,12 +213,14 @@ static void tc9564_mac_configure(struct tc9564_data *td,
 				 phy_interface_t interface, int speed)
 {
 	void __iomem *ioaddr = td->ioaddr;
-	int sp_sel;
+	u32 sp_sel;
 	u32 val;
+	int ret;
 
-	sp_sel = tc9564_mac_speed_select(td, interface, speed);
-	if (sp_sel < 0)
+	ret = tc9564_mac_speed_select(td, interface, speed);
+	if (ret < 0)
 		return;
+	sp_sel = ret;
 
 	val = readl(ioaddr);
 	val |= EMAC_LPIHWCLKEN;
