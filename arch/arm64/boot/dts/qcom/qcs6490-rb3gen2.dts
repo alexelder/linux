@@ -1022,8 +1022,8 @@
 							 <&tc9564_clock0 TC9564_CLK_MAC0_RX>;
 						clock-names = "stmmaceth",
 							      "ptp_ref",
-							      "mac-tx-clock",
-							      "mac-rx-clock";
+							      "mac-tx",
+							      "mac-rx";
 
 						resets = <&tc9564_clock0 TC9564_RST_MAC0_MAC>,
 							 <&tc9564_clock0 TC9564_RST_MAC0_PMA>,
@@ -1167,8 +1167,8 @@
 							 <&tc9564_clock0 TC9564_CLK_MAC1_RX>;
 						clock-names = "stmmaceth",
 							      "ptp_ref",
-							      "mac-tx-clock",
-							      "mac-rx-clock";
+							      "mac-tx",
+							      "mac-rx";
 
 						resets = <&tc9564_clock0 TC9564_RST_MAC1_MAC>,
 							 <&tc9564_clock0 TC9564_RST_MAC1_PMA>,

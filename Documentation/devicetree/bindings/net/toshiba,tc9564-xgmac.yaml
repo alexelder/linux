@@ -49,16 +49,13 @@ properties:
       - description: PTP reference clock (250 MHz)
       - description: MAC TX clock
       - description: MAC RX clock
-      - description: MAC all clock gate
 
   clock-names:
     items:
       - const: stmmaceth
       - const: ptp_ref
-      - const: mac-tx-clock
-      - const: mac-rx-clock
-      - const: mac-all-clock
-      - const: mac-rmii-clock
+      - const: mac-tx
+      - const: mac-rx
 
   resets:
     items:
@@ -68,9 +65,9 @@ properties:
 
   reset-names:
     items:
-      - const: mac-reset
-      - const: pma-reset
-      - const: xpcs-reset
+      - const: mac
+      - const: pma
+      - const: xpcs
 
   interrupts:
     minItems: 17
