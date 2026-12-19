@@ -189,6 +189,14 @@ static void tc9564_pma_init(struct tc9564_data *td)
 		dev_warn(dev, "timeout waiting for MAC init done\n");
 }
 
+/* Verify we're working with a supported PHY interface */
+static bool tc9564_interface_supported(struct tc9564_data *td,
+				       phy_interface_t interface)
+{
+	return interface == PHY_INTERFACE_MODE_2500BASEX ||
+	       interface == PHY_INTERFACE_MODE_SGMII;
+}
+
 static int tc9564_mac_speed_select(struct tc9564_data *td,
 				   phy_interface_t interface, int speed)
 {
@@ -420,6 +428,7 @@ static int tc9564_dwmac_resume(struct device *dev, void *bsp_priv)
 	return 0;
 }
 
+/* Called from tc964_probe() */
 static int tc9564_probe_config_dt(struct tc9564_data *td)
 {
 	struct platform_device *pdev = to_platform_device(td->dev);
@@ -427,10 +436,15 @@ static int tc9564_probe_config_dt(struct tc9564_data *td)
 	struct plat_stmmacenet_data *plat;
 	struct device *dev = td->dev;
 
-	/* The platform structure is allocated with devm_kzalloc() */
 	plat = devm_stmmac_probe_config_dt(pdev, td->res.mac);
 	if (IS_ERR(plat))
-		return PTR_ERR(plat);
+		return dev_err_probe(dev, PTR_ERR(plat),
+				     "failed to get devicetree config\n");
+
+	if (!tc9564_interface_supported(td, plat->phy_interface))
+		return dev_err_probe(dev, -EINVAL,
+				     "phy-mode %s not supported\n",
+				     phy_modes(plat->phy_interface));
 
 	/*
 	 * The core driver cannot deduce or validate FIFO sizes because the
