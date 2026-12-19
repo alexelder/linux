@@ -11,7 +11,7 @@ maintainers:
   - Alex Elder <elder@riscstar.com>
   - Daniel Thompson <daniel@riscstar.com>
 
-description:
+description: >
   This binding describes the Toshiba TC9564 SoC implementation of the
   Synopsys XGMAC Ethernet controller.
 
@@ -108,30 +108,28 @@ unevaluatedProperties: false
 
 examples:
   - |
+    #include <dt-bindings/gpio/gpio.h>
     #include <dt-bindings/interrupt-controller/irq.h>
 
     ethernet@48000 {
         compatible = "toshiba,tc9564-xgmac";
         reg = <0x48000 0x8000>, <0x1074 0x4>;
 
-        clocks = <&tc9564_ref_125mhz_clk>,
-                 <&tc9564_ref_250mhz_clk>,
+        clocks = <&tc9564_clock0 9>,
+                 <&tc9564_clock0 10>,
                  <&tc9564_clock0 7>,
-                 <&tc9564_clock0 8>,
-                 <&tc9564_clock0 9>;
+                 <&tc9564_clock0 8>;
         clock-names = "stmmaceth",
                       "ptp_ref",
-                      "mac-tx-clock",
-                      "mac-rx-clock",
-                      "mac-all-clock",
-                      "mac-rmii-clock";
+                      "mac-tx",
+                      "mac-rx";
 
-        resets = <&tc9564_reset0 4>,
-                 <&tc9564_reset0 5>,
-                 <&tc9564_reset0 6>;
-        reset-names = "mac-reset",
-                      "pma-reset",
-                      "xpcs-reset";
+        resets = <&tc9564_clock0 4>,
+                 <&tc9564_clock0 5>,
+                 <&tc9564_clock0 6>;
+        reset-names = "mac",
+                      "pma",
+                      "xpcs";
 
         interrupts-extended = <&tc9564_msigen1 2>,
                               <&tc9564_msigen1 3>,
@@ -167,6 +165,8 @@ examples:
                           "rx-queue-5",
                           "rx-queue-6",
                           "rx-queue-7";
+        /* SID comes from the iommu-map for &pcie1 */
+        iommus = <&apps_smmu 0x1c90 0x0>;
 
         snps,tso;
         snps,pbl = <32>;
@@ -175,16 +175,34 @@ examples:
 
         snps,mtl-rx-config = <&tc9564_mtl_rx_emac1_setup>;
         snps,mtl-tx-config = <&tc9564_mtl_tx_emac1_setup>;
+        phy-mode = "sgmii";
+        phy-handle = <&tc9564_emac1_phy>;
+
         rx-fifo-depth = <32768>;
         tx-fifo-depth = <32768>;
 
         snps,axi-config = <&tc9564_axi_emac1_setup>;
 
-        /* SID comes from the iommu-map for &pcie1 */
-        iommus = <&apps_smmu 0x1c90 0x0>;
+        mdio {
+            compatible = "snps,dwmac-mdio";
+            #address-cells = <1>;
+            #size-cells = <0>;
 
-        phy-mode = "sgmii";
-        phy-handle = <&tc9564_emac1_phy>;
+            tc9564_emac1_phy: ethernet-phy@1c {
+                compatible = "ethernet-phy-id004d.d101";
+                reg = <0x1c>;
+
+                reset-gpios = <&tc9563 1 GPIO_ACTIVE_LOW>;
+                reset-assert-us = <23000>;
+                reset-deassert-us = <70000>;
+
+                vdd18-supply = <&qep_1p8>;
+
+                pinctrl-names = "default";
+                pinctrl-0 = <&qep_irq_pin>;
+                interrupts-extended = <&tlmm 101 IRQ_TYPE_LEVEL_LOW>;
+            };
+        };
 
         tc9564_mtl_rx_emac1_setup: rx-queues-config {
             snps,rx-queues-to-use = <4>;
@@ -233,26 +251,5 @@ examples:
             snps,wr_osr_lmt = <31>;
             snps,rd_osr_lmt = <31>;
             snps,blen = <256 128 64 32 16 8 4>;
-        };
-
-        mdio {
-            compatible = "snps,dwmac-mdio";
-
-            #address-cells = <1>;
-            #size-cells = <0>;
-
-            tc9564_emac1_phy: ethernet-phy@1c {
-                compatible = "ethernet-phy-id004d.d101";
-                reg = <0x1c>;
-
-                reset-assert-us = <11000>;
-                reset-deassert-us = <70000>;
-
-                vdd18-supply = <&qep_1p8>;
-
-                pinctrl-names = "default";
-                pinctrl-0 = <&qep_irq_pin>;
-                interrupts-extended = <&tlmm 101 IRQ_TYPE_LEVEL_LOW>;
-            };
         };
     };
