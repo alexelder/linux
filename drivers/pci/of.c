@@ -786,6 +786,19 @@ err_free_prop:
 	return false;
 }
 
+/* Returns true if a node represents a PCI device with a pci-ep-bus sub-node */
+static bool of_pci_has_pci_ep_bus(struct device_node *np)
+{
+	struct device_node *child;
+
+	/* And it must have a "pci-ep-bus" sub-node */
+	child = of_get_child_by_name(np, "pci-ep-bus");
+	if (child)
+		of_node_put(child);
+
+	return !!child;
+}
+
 /*
  * Create a devicetree node for a PCI device. If the device is a bridge
  * and it already has a devicetree node, there's nothing further to do.
@@ -816,20 +829,13 @@ void of_pci_make_dev_node(struct pci_dev *pdev)
 
 	/* See if the PCI device already has a devicetree node */
 	if (np) {
-		struct device_node *child;
-
 		/* Nothing further needed for a bridge */
 		if (pci_is_bridge(pdev))
 			return;
 
-		/*
-		 * A ranges property is only needed if the endpoint's
-		 * devicetree node includes a "pci-ep-bus" sub-node.
-		 */
-		child = of_get_child_by_name(np, "pci-ep-bus");
-		if (!child)
+		/* If it has a pci-ep-bus we need to update ranges */
+		if (!of_pci_has_pci_ep_bus(np))
 			return;
-		of_node_put(child);
 
 		/*
 		 * Otherwise create a ranges property, defining an entry for
