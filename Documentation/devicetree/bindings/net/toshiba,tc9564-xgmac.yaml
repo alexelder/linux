@@ -108,25 +108,27 @@ unevaluatedProperties: false
 
 examples:
   - |
+    #include <dt-bindings/clock/toshiba,tc9564.h>
     #include <dt-bindings/gpio/gpio.h>
     #include <dt-bindings/interrupt-controller/irq.h>
+    #include <dt-bindings/reset/toshiba,tc9564.h>
 
     ethernet@48000 {
         compatible = "toshiba,tc9564-xgmac";
         reg = <0x48000 0x8000>, <0x1074 0x4>;
 
-        clocks = <&tc9564_clock0 9>,
-                 <&tc9564_clock0 10>,
-                 <&tc9564_clock0 7>,
-                 <&tc9564_clock0 8>;
+        clocks = <&tc9564_clock0 TC9564_CLK_MAC1_125M>,
+                 <&tc9564_clock0 TC9564_CLK_MAC1_ALL>,
+                 <&tc9564_clock0 TC9564_CLK_MAC1_TX>,
+                 <&tc9564_clock0 TC9564_CLK_MAC1_RX>;
         clock-names = "stmmaceth",
                       "ptp_ref",
                       "mac-tx",
                       "mac-rx";
 
-        resets = <&tc9564_clock0 4>,
-                 <&tc9564_clock0 5>,
-                 <&tc9564_clock0 6>;
+        resets = <&tc9564_clock0 TC9564_RST_MAC1_MAC>,
+                 <&tc9564_clock0 TC9564_RST_MAC1_PMA>,
+                 <&tc9564_clock0 TC9564_RST_MAC1_XPCS>;
         reset-names = "mac",
                       "pma",
                       "xpcs";
