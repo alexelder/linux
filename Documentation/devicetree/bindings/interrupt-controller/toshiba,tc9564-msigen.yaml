@@ -61,11 +61,14 @@ additionalProperties: false
 
 examples:
   - |
+    #include <dt-bindings/clock/toshiba,tc9564.h>
+    #include <dt-bindings/reset/toshiba,tc9564.h>
+
     interrupt-controller@f000 {
         compatible = "toshiba,tc9564-msigen";
         reg = <0xf000 0x100>;
         interrupt-controller;
         #interrupt-cells = <1>;
-        clocks = <&tc9564_clock0 2>;
-        resets = <&tc9564_clock0 0>;
+        clocks = <&tc9564_clock0 TC9564_CLK_MSIGEN>;
+        resets = <&tc9564_clock0 TC9564_RST_MSIGEN>;
     };
